@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyjdbc"
+version = "0.1.0"
+description = "通过 JVM sidecar (owl-agent) 执行 JDBC 的 Python DB-API 2.0 通道驱动，与 owljdbc（Go 版）共享同一个 owl-agent.jar 与帧协议"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "cangyunye" }]
+dependencies = []
+keywords = ["jdbc", "dbapi", "database", "driver", "jvm", "sidecar"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Java",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Database",
+]
+
+[tool.setuptools.packages.find]
+include = ["pyjdbc*"]
