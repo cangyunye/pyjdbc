@@ -51,6 +51,7 @@ class Connection:
         self._cfg = cfg
         self._manager = manager
         self._proc = manager.acquire(cfg)
+        self._in_txn = False  # sidecar 默认 autoCommit=true，begin() 后才显式开事务
         try:
             self._session = self._proc.new_session(cfg)
         except BaseException:
@@ -61,13 +62,20 @@ class Connection:
         return Cursor(self)
 
     def commit(self) -> None:
+        if not self._in_txn:
+            return  # 无事务时的 commit 是 no-op：openGauss 等驱动在 autoCommit=true 下会拒绝
         self._session.exec_op("COMMIT")
+        self._in_txn = False
 
     def rollback(self) -> None:
+        if not self._in_txn:
+            return  # 同 commit：无事务不发 op，避免驱动侧报错
         self._session.exec_op("ROLLBACK")
+        self._in_txn = False
 
     def begin(self) -> None:
         self._session.exec_op("BEGIN")
+        self._in_txn = True
 
     def close(self) -> None:
         try:

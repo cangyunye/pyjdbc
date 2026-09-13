@@ -137,6 +137,33 @@ class TestDbApiWithFakeAgent(unittest.TestCase):
             with self.assertRaises(pyjdbc.ProgrammingError):
                 cur.fetchall()
 
+    def test_commit_rollback_without_txn_is_noop(self):
+        # sidecar 默认 autoCommit=true，只有 begin() 后才有活动事务；
+        # 无事务的 commit/rollback 不应发 op（openGauss 驱动在 autoCommit=true
+        # 下会直接拒绝 conn.commit()/rollback()）
+        conn = self.connect()
+        self.addCleanup(conn.close)
+
+        class Recorder:
+            def __init__(self):
+                self.ops = []
+            def exec_op(self, op):
+                self.ops.append(op)
+            def close(self):
+                pass
+
+        rec = Recorder()
+        conn._session = rec
+        conn.commit()
+        conn.rollback()
+        self.assertEqual(rec.ops, [])
+        conn.begin()
+        self.assertEqual(rec.ops, ["BEGIN"])
+        conn.commit()
+        self.assertEqual(rec.ops, ["BEGIN", "COMMIT"])
+        conn.rollback()  # 事务已随 commit 结束，应为 no-op
+        self.assertEqual(rec.ops, ["BEGIN", "COMMIT"])
+
     def test_manager_reuses_process(self):
         c1 = self.connect()
         p1 = c1._proc
