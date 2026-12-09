@@ -1,5 +1,6 @@
 """catalog / dbapi 单测：fake-agent（python 仿冒 sidecar）端到端，无需 JVM。"""
 import decimal
+import inspect
 import os
 import sys
 import tempfile
@@ -61,6 +62,42 @@ class TestCatalog(unittest.TestCase):
                 pyjdbc.build_config("mysql", pyjdbc.Endpoint(host="h", database="d"),
                                     jars_dir=tmp)
 
+    def test_java_exe_directory_resolved(self):
+        # java_exe 的语义是 exe 路径；传 JAVA_HOME 目录时自动补 bin/java[.exe]
+        with tempfile.TemporaryDirectory() as tmp:
+            self._jars_dir(tmp)
+            bin_dir = os.path.join(tmp, "bin")
+            os.makedirs(bin_dir)
+            exe = os.path.join(bin_dir, "java.exe" if os.name == "nt" else "java")
+            open(exe, "wb").close()
+
+            cfg = pyjdbc.build_config(
+                "mysql", pyjdbc.Endpoint(host="h", database="d"),
+                jars_dir=tmp, java_exe=tmp)
+            self.assertEqual(cfg.java_exe, exe)
+
+            # profile_key 对目录写法与 exe 写法归一化一致
+            by_dir = pyjdbc.JdbcConfig(driver_class="x", url="u", java_exe=tmp)
+            by_exe = pyjdbc.JdbcConfig(driver_class="x", url="u", java_exe=exe)
+            self.assertEqual(by_dir.profile_key(), by_exe.profile_key())
+
+            # 旧参数名 java_home 仍被接受（dbcompare 等既有调用方）
+            legacy = pyjdbc.build_config(
+                "mysql", pyjdbc.Endpoint(host="h", database="d"),
+                jars_dir=tmp, java_home=tmp)
+            self.assertEqual(legacy.java_exe, exe)
+
+    def test_java_exe_directory_without_java_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(pyjdbc.InterfaceError):
+                pyjdbc.JdbcConfig(driver_class="x", url="u", java_exe=tmp)
+
+    def test_connection_cursor_exported(self):
+        self.assertTrue(inspect.isclass(pyjdbc.Connection))
+        self.assertTrue(inspect.isclass(pyjdbc.Cursor))
+        self.assertIn("Connection", pyjdbc.__all__)
+        self.assertIn("Cursor", pyjdbc.__all__)
+
 
 class TestDbApiWithFakeAgent(unittest.TestCase):
     """走完整协议栈：客户端 ↔ fake sidecar 子进程。"""
@@ -74,6 +111,14 @@ class TestDbApiWithFakeAgent(unittest.TestCase):
 
     def connect(self):
         return pyjdbc.connect(fake_cfg(), manager=self.manager)
+
+    def test_connect_dict_accepts_legacy_java_home_key(self):
+        conn = pyjdbc.connect(
+            dict(driver_class="fake.Driver", url="jdbc:fake://x", family="mysql",
+                 java_home="", spawn_command=[sys.executable, "-u", FAKE]),
+            manager=self.manager)
+        self.addCleanup(conn.close)
+        self.assertEqual(conn.family, "mysql")
 
     def test_exec_rowcount(self):
         with self.connect() as conn:

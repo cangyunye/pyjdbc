@@ -28,7 +28,7 @@ class AgentProc:
         if cfg.spawn_command:
             cmd = list(cfg.spawn_command)
         else:
-            java = cfg.java_home or "java"
+            java = cfg.java_exe or "java"
             cp = cfg.agent_jar
             for j in cfg.classpath:
                 cp += os.pathsep + j

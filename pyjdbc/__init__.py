@@ -17,10 +17,11 @@ from .agent import AgentManager, JdbcConfig, default_manager
 from .catalog import (DBTYPE_TO_PROFILE, PROFILES, Endpoint, Profile,
                       build_config, has_profile, profile_for,
                       resolve_profile_name)
-from .dbapi import (apilevel, connect, paramstyle, threadsafety,
-                    DatabaseError, DataError, Error, IntegrityError,
-                    InterfaceError, InternalError, NotSupportedError,
-                    OperationalError, ProgrammingError, Warning)
+from .dbapi import (Connection, Cursor, apilevel, connect, paramstyle,
+                    threadsafety, DatabaseError, DataError, Error,
+                    IntegrityError, InterfaceError, InternalError,
+                    NotSupportedError, OperationalError, ProgrammingError,
+                    Warning)
 from .session import QueryStream, Session
 
 __version__ = "0.1.0"
@@ -30,7 +31,7 @@ __all__ = [
     "Endpoint", "Profile", "PROFILES", "DBTYPE_TO_PROFILE",
     "build_config", "has_profile", "profile_for", "resolve_profile_name",
     "connect", "apilevel", "paramstyle", "threadsafety",
-    "QueryStream", "Session",
+    "Connection", "Cursor", "QueryStream", "Session",
     "Error", "Warning", "InterfaceError", "DatabaseError",
     "DataError", "OperationalError", "IntegrityError",
     "InternalError", "ProgrammingError", "NotSupportedError",

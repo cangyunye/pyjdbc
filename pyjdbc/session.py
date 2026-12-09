@@ -5,12 +5,32 @@
 - 控制请求经 pending 表路由响应；查询建立 QueryStream 接 ROW_BATCH 流
 - 失败快速传播：表头发出后中途失败以 END(ok=false) 收尾，错误在迭代处抛出
 """
+import os
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import proto
 from .exceptions import DatabaseError, InterfaceError
+
+
+def _resolve_java_exe(path: str) -> str:
+    """归一化 java_exe：空值留给 PATH；传 JAVA_HOME 目录时补 bin/java[.exe]。
+
+    字段语义是可执行文件路径（sidecar 直接 spawn），把目录误传进来会在
+    Windows 上得到 WinError 5；这里对 JAVA_HOME 布局做一次宽容解析。
+    """
+    if not path:
+        return ""
+    if os.path.isdir(path):
+        exe = "java.exe" if os.name == "nt" else "java"
+        candidate = os.path.join(path, "bin", exe)
+        if os.path.isfile(candidate):
+            return candidate
+        raise InterfaceError(
+            f"java_exe {path!r} is a directory but {candidate!r} not found; "
+            "pass the java executable path (or a valid JAVA_HOME directory)")
+    return path
 
 
 @dataclass
@@ -22,14 +42,18 @@ class JdbcConfig:
     password: str = ""
     family: str = "mysql"            # mysql | oracle | postgres
     classpath: List[str] = field(default_factory=list)
-    java_home: str = ""              # java 可执行文件路径，空则用 PATH 里的 java
+    java_exe: str = ""               # java 可执行文件完整路径，空则用 PATH 里的 java
     agent_jar: str = "owl-agent.jar"
     # 测试/注入缝：直接指定 sidecar 启动命令（如 python fake_agent.py），None 走默认 java 命令
     spawn_command: Optional[List[str]] = None
 
+    def __post_init__(self) -> None:
+        # 传 JAVA_HOME 目录也能用；归一化后 profile_key 对两种写法一致
+        self.java_exe = _resolve_java_exe(self.java_exe)
+
     def profile_key(self) -> Tuple:
         """进程复用指纹：同 profile 的连接共享一个 JVM（不含注入缝字段）。"""
-        return (self.java_home, self.agent_jar, tuple(self.classpath))
+        return (self.java_exe, self.agent_jar, tuple(self.classpath))
 
 
 class _RowsQueue:

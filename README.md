@@ -13,9 +13,13 @@
 ## 环境要求
 
 - Python 3.9+
-- 运行期 JRE 8+（`java` 在 `PATH`，或配置 `java_home`）
+- 运行期 JRE 8+（`java` 在 `PATH`，或配置 `java_exe`）
 - 目标库的 JDBC 驱动 jar + `owl-agent.jar`（构建方式见 owljdbc 仓库
   `jvm/owl-agent/build.sh`）
+
+> `java_exe` 是 **java 可执行文件路径**（如 `C:\jdk\bin\java.exe`），不是
+> `JAVA_HOME` 目录；传目录时会自动解析为 `<dir>/bin/java[.exe]`。旧参数名
+> `java_home` 仍作为 `build_config` 的兼容别名接受。
 
 ## 安装
 
@@ -63,6 +67,28 @@ with pyjdbc.connect(cfg) as conn:
 `goldendb-oracle` / `dm` / `kingbase` / `timesten`（登记未测）。
 `DBTYPE_TO_PROFILE` 提供常用 dbtype 别名（如 `postgresql`→`postgres`、
 `dameng`→`dm`）。接入新库 = 驱动 jar + 一个 profile 登记。
+
+### 未登记库：直接构造 JdbcConfig
+
+catalog 没有对应 profile 时（如自定义/内部数据库，只要厂商提供 JDBC 驱动），
+可跳过 `build_config` 直接构造 `JdbcConfig`：
+
+```python
+cfg = pyjdbc.JdbcConfig(
+    driver_class="<驱动类>",
+    url="<JDBC URL>",
+    user="u", password="p",
+    family="oracle",                    # 按实际兼容模式选 mysql|oracle|postgres
+    classpath=["jars/<driver>.jar"],    # 驱动 jar 完整路径
+    agent_jar="jars/owl-agent.jar",
+    java_exe=r"C:\jdk\bin\java.exe",    # java 可执行文件完整路径
+)
+with pyjdbc.connect(cfg) as conn:
+    ...
+```
+
+正式接入时建议在 `PROFILES` 登记 `Profile` 并在 `DBTYPE_TO_PROFILE` 加别名，
+之后即可用 `build_config` 复用 jar 定位与 URL 构造。
 
 ## 架构
 

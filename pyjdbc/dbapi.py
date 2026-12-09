@@ -36,14 +36,22 @@ def connect(obj: Any = None, manager: Optional[AgentManager] = None) -> "Connect
     if isinstance(obj, JdbcConfig):
         cfg = obj
     elif isinstance(obj, str):
-        cfg = JdbcConfig(**json.loads(obj))
+        cfg = _config_from_mapping(json.loads(obj))
     elif isinstance(obj, dict):
-        cfg = JdbcConfig(**obj)
+        cfg = _config_from_mapping(obj)
     elif obj is None:
         raise InterfaceError("connect() requires a JdbcConfig")
     else:
         raise InterfaceError(f"unsupported connect argument {type(obj)!r}")
     return Connection(cfg, manager or default_manager())
+
+
+def _config_from_mapping(data: dict) -> JdbcConfig:
+    """dict/JSON 入口兼容旧字段名 java_home（等价 java_exe）。"""
+    if "java_home" in data and "java_exe" not in data:
+        data = dict(data)
+        data["java_exe"] = data.pop("java_home")
+    return JdbcConfig(**data)
 
 
 class Connection:

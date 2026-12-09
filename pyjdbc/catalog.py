@@ -124,8 +124,13 @@ def has_profile(db_type: str) -> bool:
 
 def build_config(db_type: str, e: Endpoint, dsn: str = "",
                  jars_dir: str = "jars", agent_jar: str = "",
-                 java_home: str = "", profile: str = "") -> JdbcConfig:
-    """按 profile 组装连接配置：解析 URL（或原样透传 dsn）、定位驱动 jar 与 agent jar。"""
+                 java_exe: str = "", profile: str = "",
+                 java_home: str = "") -> JdbcConfig:
+    """按 profile 组装连接配置：解析 URL（或原样透传 dsn）、定位驱动 jar 与 agent jar。
+
+    java_exe 传 java 可执行文件路径（或 JAVA_HOME 目录，自动解析）；java_home
+    是旧参数名的兼容别名，优先使用 java_exe。
+    """
     name = resolve_profile_name(db_type, profile)
     prof = profile_for(name)
     if prof is None:
@@ -148,6 +153,9 @@ def build_config(db_type: str, e: Endpoint, dsn: str = "",
     if prof.url_from_dsn:
         user, password = "", ""
 
+    if not java_exe:
+        java_exe = java_home  # 旧参数名兼容
+
     return JdbcConfig(
         driver_class=prof.driver_class,
         url=url_str,
@@ -155,7 +163,7 @@ def build_config(db_type: str, e: Endpoint, dsn: str = "",
         password=password,
         family=prof.family,
         classpath=driver_jars,
-        java_home=java_home,
+        java_exe=java_exe,
         agent_jar=jar,
     )
 
